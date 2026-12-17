@@ -1,0 +1,12 @@
+name: Scheduled
+on:
+  schedule:
+    - cron: "17 3 1 1 *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "once a year or by hand"

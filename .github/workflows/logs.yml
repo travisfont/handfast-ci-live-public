@@ -1,0 +1,23 @@
+name: Logs
+on:
+  workflow_dispatch:
+    inputs:
+      lines:
+        description: Number of log lines (800000 is about 40 MiB or more)
+        type: number
+        default: 60000
+permissions:
+  contents: read
+jobs:
+  big:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          N: ${{ inputs.lines }}
+        run: |
+          echo "FIRST-LINE-MARKER"
+          seq 1 "${N:-60000}" | sed 's/^/padding padding padding padding padding /'
+          printf '\033[31mred text\033[0m \033]8;;https://example.invalid\007link\033]8;;\007\n'
+          echo '<img src=x onerror="document.title=1">'
+          echo "Error: LAST-MARKER"
+          exit 1

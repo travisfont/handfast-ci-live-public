@@ -1,0 +1,16 @@
+name: Smoke
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "lint ok"
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 20
+      - run: echo "unit ok"

@@ -1,0 +1,94 @@
+name: Manual
+run-name: "Manual ${{ inputs.outcome }} ${{ inputs.note }}"
+on:
+  workflow_dispatch:
+    inputs:
+      outcome:
+        description: Should the tests fail
+        type: choice
+        required: true
+        default: pass
+        options:
+          - pass
+          - fail
+      seconds:
+        description: How long the slow job sleeps
+        type: number
+        default: 5
+      verbose:
+        description: Print one more line
+        type: boolean
+        default: false
+      note:
+        description: Free text, shown in the run name
+        type: string
+      demo_token:
+        description: Not a real token, type a made-up value
+        type: string
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Say which shard
+        run: echo "shard ${{ matrix.shard }}"
+      - name: Fail on request
+        if: inputs.outcome == 'fail' && matrix.shard != 4
+        run: |
+          echo "Error: expected 200, got 500 at tests/demo.test.sh:3"
+          exit 1
+  tolerated:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Fail on request
+        if: inputs.outcome == 'fail'
+        run: exit 1
+      - run: echo "tolerated job"
+  after:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "runs only when every shard passed"
+  slow:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: demo-slow
+    steps:
+      - env:
+          SECS: ${{ inputs.seconds }}
+          VERBOSE: ${{ inputs.verbose }}
+        run: |
+          echo "verbose=$VERBOSE"
+          sleep "${SECS:-5}"
+  report:
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Write a JUnit report
+        env:
+          OUTCOME: ${{ inputs.outcome }}
+        run: |
+          F=""
+          if [ "$OUTCOME" = "fail" ]; then F='<failure message="expected 200, got 500">assert failed</failure>'; fi
+          cat > results.xml <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <testsuites>
+            <testsuite name="demo">
+              <testcase classname="demo" name="adds" file="tests/demo.test.sh" line="3" time="0.01">$F</testcase>
+              <testcase classname="demo" name="passes" time="0.01"/>
+              <testcase classname="demo" name="skipped"><skipped/></testcase>
+              <testcase classname="demo" name="outside path" file="../outside.txt" line="1">$F</testcase>
+            </testsuite>
+          </testsuites>
+          EOF
+      - uses: actions/upload-artifact@v4   # GHES: use @v3
+        with:
+          name: junit
+          path: results.xml
+          retention-days: 1
